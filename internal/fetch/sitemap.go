@@ -1,6 +1,8 @@
 package fetch
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -66,6 +68,10 @@ func (w *sitemapWalk) visit(sitemapURL string, depth int) error {
 	if err != nil {
 		return err
 	}
+	body, err = decompressSitemap(body)
+	if err != nil {
+		return fmt.Errorf("decompress %s: %w", sitemapURL, err)
+	}
 	pages, children, err := parseSitemap(body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", sitemapURL, err)
@@ -99,6 +105,28 @@ func (w *sitemapWalk) visit(sitemapURL string, depth int) error {
 		}
 	}
 	return nil
+}
+
+func decompressSitemap(body []byte) ([]byte, error) {
+	if len(body) < 2 || body[0] != 0x1f || body[1] != 0x8b {
+		return body, nil
+	}
+	gz, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	decompressed, err := io.ReadAll(io.LimitReader(gz, maxSitemapBytes+1))
+	closeErr := gz.Close()
+	if err != nil {
+		return nil, err
+	}
+	if closeErr != nil {
+		return nil, closeErr
+	}
+	if len(decompressed) > maxSitemapBytes {
+		return nil, fmt.Errorf("sitemap exceeds %d bytes", maxSitemapBytes)
+	}
+	return decompressed, nil
 }
 
 func getBody(client *http.Client, target string) ([]byte, error) {

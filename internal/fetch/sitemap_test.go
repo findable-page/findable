@@ -1,6 +1,7 @@
 package fetch
 
 import (
+	"compress/gzip"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -42,6 +43,41 @@ func TestSitemapURLsFollowsIndexAndDropsDuplicates(t *testing.T) {
 	want := []string{srv.URL + "/a", srv.URL + "/b", srv.URL + "/c"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("SitemapURLs = %v, want %v", got, want)
+	}
+}
+
+func TestSitemapURLsReadsGzippedChild(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sitemap.xml" {
+			_, _ = fmt.Fprintf(w, `<sitemapindex><sitemap><loc>%s/posts.xml.gz</loc></sitemap></sitemapindex>`, srv.URL)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-gzip")
+		gz := gzip.NewWriter(w)
+		_, _ = fmt.Fprintf(gz, `<urlset><url><loc>%s/post</loc></url></urlset>`, srv.URL)
+		_ = gz.Close()
+	}))
+	t.Cleanup(srv.Close)
+	got, err := SitemapURLs(srv.Client(), srv.URL+"/sitemap.xml", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != srv.URL+"/post" {
+		t.Errorf("SitemapURLs = %v, want [%s/post]", got, srv.URL)
+	}
+}
+
+func TestSitemapURLsRejectsOversizedGzip(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		gz := gzip.NewWriter(w)
+		_, _ = gz.Write([]byte(strings.Repeat(" ", maxSitemapBytes+1)))
+		_ = gz.Close()
+	}))
+	t.Cleanup(srv.Close)
+	_, err := SitemapURLs(srv.Client(), srv.URL+"/sitemap.xml.gz", 10)
+	if err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Errorf("SitemapURLs error = %v, want decompressed size error", err)
 	}
 }
 
