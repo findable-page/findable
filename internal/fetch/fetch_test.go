@@ -53,6 +53,26 @@ func TestCrawlFollowsInternalLinksWhenTheStartRedirectsToAnotherHost(t *testing.
 	}
 }
 
+type mixedCaseHostLinks struct{}
+
+func (mixedCaseHostLinks) RoundTrip(req *http.Request) (*http.Response, error) {
+	body := `<html><body><a href="http://EXAMPLE.COM/b">b</a><a href="http://example.com/c">c</a></body></html>`
+	if req.URL.Path != "/" {
+		body = `<html><body>done</body></html>`
+	}
+	return &http.Response{Request: req, Header: make(http.Header), StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+func TestCrawlFollowsLinksWithDifferentHostCase(t *testing.T) {
+	pages, err := Crawl(&http.Client{Transport: mixedCaseHostLinks{}}, "http://example.com/", CrawlOptions{Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 3 {
+		t.Errorf("crawled %d pages, want 3", len(pages))
+	}
+}
+
 func TestScanAddsKeyphraseChecksOnlyWhenKeyphraseGiven(t *testing.T) {
 	page := filepath.Join(t.TempDir(), "page.html")
 	html := `<html><head><title>Best Espresso Guide</title><meta name="description" content="All about espresso"></head>` +

@@ -162,7 +162,7 @@ func (c *crawler) enqueue(links []string) {
 		if err != nil || (lu.Scheme != "http" && lu.Scheme != "https") {
 			continue
 		}
-		if c.start != nil && lu.Hostname() != c.start.Hostname() {
+		if c.start != nil && !strings.EqualFold(lu.Hostname(), c.start.Hostname()) {
 			continue
 		}
 		lu.Fragment = ""
