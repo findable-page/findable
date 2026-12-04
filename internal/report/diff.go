@@ -194,20 +194,24 @@ func (d Diff) Terminal() string {
 	return b.String()
 }
 
+func markdownCell(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), "|", `\|`)
+}
+
 func (d Diff) Markdown() string {
 	var b strings.Builder
 	b.WriteString(d.summary())
 	b.WriteString("\n| URL | Overall | SEO | AEO | GEO |\n|---|---|---|---|---|\n")
 	for _, s := range d.Scores {
 		fmt.Fprintf(&b, "| %s | %d -> %d | %.0f -> %.0f | %.0f -> %.0f | %.0f -> %.0f |\n",
-			pageLabel(s.URL), s.BaseOverall, s.CurrOverall, s.BaseSEO, s.CurrSEO, s.BaseAEO, s.CurrAEO, s.BaseGEO, s.CurrGEO)
+			markdownCell(pageLabel(s.URL)), s.BaseOverall, s.CurrOverall, s.BaseSEO, s.CurrSEO, s.BaseAEO, s.CurrAEO, s.BaseGEO, s.CurrGEO)
 	}
 	b.WriteString("\n| URL | Check | Baseline | Current |\n|---|---|---|---|\n")
 	for _, k := range d.Regressions {
-		fmt.Fprintf(&b, "| %s | `%s` %s | %s | %s |\n", pageLabel(k.URL), k.ID, k.Label, k.Before, k.After)
+		fmt.Fprintf(&b, "| %s | `%s` %s | %s | %s |\n", markdownCell(pageLabel(k.URL)), markdownCell(k.ID), markdownCell(k.Label), k.Before, k.After)
 	}
 	for _, k := range d.Improvements {
-		fmt.Fprintf(&b, "| %s | `%s` %s | %s | %s |\n", pageLabel(k.URL), k.ID, k.Label, k.Before, k.After)
+		fmt.Fprintf(&b, "| %s | `%s` %s | %s | %s |\n", markdownCell(pageLabel(k.URL)), markdownCell(k.ID), markdownCell(k.Label), k.Before, k.After)
 	}
 	return b.String()
 }

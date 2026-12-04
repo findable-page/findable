@@ -95,6 +95,19 @@ func TestDiffTrippedHonorsMaxDrop(t *testing.T) {
 	}
 }
 
+func TestDiffMarkdownEscapesTableCells(t *testing.T) {
+	url := `https://example.com/a|b`
+	baseline := []audit.Page{{URL: url, Scan: scanFor([3]float64{90, 80, 70}, map[string]bool{chkRegress: true})}}
+	current := []audit.Page{{URL: url, Scan: scanFor([3]float64{80, 80, 70}, map[string]bool{chkRegress: false})}}
+	d := DiffReports(baseline, current)
+	d.Regressions[0].Label = `a\|b`
+	markdown := d.Markdown()
+	if !strings.Contains(markdown, `| https://example.com/a\|b | 83 -> 78 |`) ||
+		!strings.Contains(markdown, "| https://example.com/a\\|b | `chk_regress` a\\\\\\|b | PASS | FAIL |") {
+		t.Fatalf("markdown table cells must escape pipes:\n%s", markdown)
+	}
+}
+
 func TestDiffOutputIsStableAndRendered(t *testing.T) {
 	baseline := []audit.Page{{URL: rootPage, Scan: scanFor([3]float64{90, 80, 70}, map[string]bool{chkRegress: true, chkFixed: false})}}
 	current := []audit.Page{{URL: rootPage, Scan: scanFor([3]float64{80, 80, 70}, map[string]bool{chkRegress: false, chkFixed: true})}}
