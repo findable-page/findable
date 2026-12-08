@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -44,16 +45,30 @@ func LoadReportPages(data []byte) ([]audit.Page, error) {
 		if err := json.Unmarshal(data, &pages); err != nil {
 			return nil, fmt.Errorf("decode report array: %w", err)
 		}
+		if len(pages) == 0 {
+			return nil, errors.New("report array contains no pages")
+		}
+		for _, p := range pages {
+			if !hasScores(p.Scan) {
+				return nil, errors.New("report array contains a page without scored categories")
+			}
+		}
 		return pages, nil
 	}
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(data, &top); err != nil {
 		return nil, fmt.Errorf("decode report object: %w", err)
 	}
+	if len(top) == 0 {
+		return nil, errors.New("report must contain scored categories")
+	}
 	if _, hasScan := top["scan"]; hasScan {
 		var p audit.Page
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, fmt.Errorf("decode page report: %w", err)
+		}
+		if !hasScores(p.Scan) {
+			return nil, errors.New("page report missing scored categories")
 		}
 		return []audit.Page{p}, nil
 	}
@@ -61,7 +76,14 @@ func LoadReportPages(data []byte) ([]audit.Page, error) {
 	if err := json.Unmarshal(data, &s); err != nil {
 		return nil, fmt.Errorf("decode scan report: %w", err)
 	}
+	if !hasScores(s) {
+		return nil, errors.New("scan report missing scored categories")
+	}
 	return []audit.Page{{Scan: s}}, nil
+}
+
+func hasScores(s audit.Scan) bool {
+	return s.SEO.Score != nil && s.AEO.Score != nil && s.GEO.Score != nil
 }
 
 // DiffReports compares two loaded reports page by page, matched by URL.

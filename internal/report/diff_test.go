@@ -38,8 +38,10 @@ func TestLoadReportPagesAcceptsAllJSONShapes(t *testing.T) {
 		t.Fatalf("bare-scan decode = %v, %v", got, err)
 	}
 
-	if _, err = LoadReportPages([]byte("not json")); err == nil {
-		t.Fatal("garbage decode must fail")
+	for _, invalid := range []string{"not json", `{}`, `null`, `{"url":"https://example.com"}`, `{"unrelated":42}`, `[]`, `[{}]`, `[{"url":"https://example.com","scan":{}}]`} {
+		if _, err = LoadReportPages([]byte(invalid)); err == nil {
+			t.Errorf("invalid report %s must fail", invalid)
+		}
 	}
 }
 
