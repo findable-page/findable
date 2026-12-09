@@ -115,9 +115,12 @@ func getBody(client *http.Client, target string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch %s: %s", target, resp.Status)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSitemapBytes))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSitemapBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", target, err)
+	}
+	if len(body) > maxSitemapBytes {
+		return nil, fmt.Errorf("%s: sitemap is larger than %d bytes", target, maxSitemapBytes)
 	}
 	return body, nil
 }

@@ -56,6 +56,17 @@ func TestSitemapURLsRespectsLimit(t *testing.T) {
 	}
 }
 
+func TestSitemapURLsRejectsOversizedSitemap(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `<urlset></urlset>`)
+		_, _ = fmt.Fprint(w, strings.Repeat(" ", maxSitemapBytes))
+	}))
+	t.Cleanup(srv.Close)
+	if _, err := SitemapURLs(srv.Client(), srv.URL+"/sitemap.xml", 5); err == nil || !strings.Contains(err.Error(), "sitemap is larger") {
+		t.Errorf("SitemapURLs oversized sitemap error = %v", err)
+	}
+}
+
 func TestSitemapURLsFailsOnMissingSitemap(t *testing.T) {
 	srv := sitemapSite(t)
 	srv.Config.Handler = http.NotFoundHandler()
