@@ -37,6 +37,7 @@ func LLMSTxtSpecValid(llms string) (ok bool, detail string) {
 // llmsSpec tracks the structural state while walking the file top to bottom.
 type llmsSpec struct {
 	sawH1, sawSection, inFence bool
+	summaryPositionOpen        bool
 	sectionName                string
 	sectionLine                int
 	sectionHasLink             bool
@@ -54,6 +55,7 @@ func (p *llmsSpec) lineIssue(lineNo int, line string) string {
 	if line == "" {
 		return ""
 	}
+	p.summaryPositionOpen = p.summaryPositionOpen && strings.HasPrefix(line, ">")
 	if strings.HasPrefix(line, "```") {
 		p.inFence = !p.inFence
 		return ""
@@ -69,8 +71,8 @@ func (p *llmsSpec) lineIssue(lineNo int, line string) string {
 	case isH1 || strings.HasPrefix(line, "## "):
 		return p.headingIssue(lineNo, line)
 	case strings.HasPrefix(line, ">"):
-		if p.sawSection {
-			return fmt.Sprintf("line %d: the > summary must sit immediately after the H1, before any ## section", lineNo)
+		if !p.summaryPositionOpen {
+			return fmt.Sprintf("line %d: the > summary must sit immediately after the H1, before other content", lineNo)
 		}
 	case isListItem(line):
 		if p.sawSection {
@@ -106,6 +108,7 @@ func (p *llmsSpec) headingIssue(lineNo int, line string) string {
 		return fmt.Sprintf("line %d: the H1 title must name the site", lineNo)
 	}
 	p.sawH1 = true
+	p.summaryPositionOpen = true
 	return ""
 }
 
