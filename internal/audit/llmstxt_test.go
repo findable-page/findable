@@ -36,7 +36,10 @@ func TestLLMSTxtSpecValidAcceptsConformingFiles(t *testing.T) {
 	}
 }
 
-const mustStartWithH1 = "must start with the H1"
+const (
+	mustStartWithH1 = "must start with the H1"
+	mustFollowH1    = "immediately after the H1"
+)
 
 func TestLLMSTxtSpecValidRejectsMalformedFiles(t *testing.T) {
 	cases := []struct {
@@ -47,7 +50,9 @@ func TestLLMSTxtSpecValidRejectsMalformedFiles(t *testing.T) {
 		{"prose before h1", "Welcome!\n\n# Title\n", mustStartWithH1},
 		{"empty h1 title", "#\n\n## Docs\n", "H1 title must name"},
 		{"second h1", llmsTxtValid + "\n# Another\n", "only one H1"},
-		{"summary after section", "# Title\n\n## Docs\n\n- [Docs](https://example.com)\n\n> Late summary\n", "before any ## section"},
+		{"summary after section", "# Title\n\n## Docs\n\n- [Docs](https://example.com)\n\n> Late summary\n", mustFollowH1},
+		{"summary after prose", "# Title\n\nIntro paragraph.\n\n> Late summary\n", mustFollowH1},
+		{"summary after code", "# Title\n\n```\nexample\n```\n\n> Late summary\n", mustFollowH1},
 		{"section without links", "# Title\n\n## Docs\n\nJust prose in here.\n", `section "Docs" lists no`},
 		{"plain list item", "# Title\n\n## Docs\n\n- Not a link\n", "must be links like"},
 		{"empty link target", "# Title\n\n## Docs\n\n- [Docs]()\n", "must be links like"},
