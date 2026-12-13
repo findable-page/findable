@@ -42,11 +42,13 @@ func trimAll(locs []string) []string {
 }
 
 type sitemapWalk struct {
-	client  *http.Client
-	limit   int
-	seen    map[string]bool
-	visited map[string]bool
-	urls    []string
+	client          *http.Client
+	limit           int
+	seen            map[string]bool
+	visited         map[string]bool
+	urls            []string
+	firstChildError error
+	childSucceeded  bool
 }
 
 func SitemapURLs(client *http.Client, sitemapURL string, limit int) ([]string, error) {
@@ -54,7 +56,16 @@ func SitemapURLs(client *http.Client, sitemapURL string, limit int) ([]string, e
 	if err := w.visit(sitemapURL, 0); err != nil {
 		return nil, err
 	}
+	if len(w.urls) == 0 && !w.childSucceeded && w.firstChildError != nil {
+		return nil, w.firstChildError
+	}
 	return w.urls, nil
+}
+
+func (w *sitemapWalk) markLeafSuccess(depth, children int) {
+	if depth > 0 && children == 0 {
+		w.childSucceeded = true
+	}
 }
 
 func (w *sitemapWalk) visit(sitemapURL string, depth int) error {
@@ -70,6 +81,7 @@ func (w *sitemapWalk) visit(sitemapURL string, depth int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", sitemapURL, err)
 	}
+	w.markLeafSuccess(depth, len(children))
 	for _, p := range pages {
 		if len(w.urls) == w.limit {
 			return nil
@@ -95,6 +107,9 @@ func (w *sitemapWalk) visit(sitemapURL string, depth int) error {
 			continue
 		}
 		if err := w.visit(child, depth+1); err != nil {
+			if w.firstChildError == nil {
+				w.firstChildError = err
+			}
 			fmt.Fprintf(os.Stderr, "sitemap %s: %v\n", child, err)
 		}
 	}
