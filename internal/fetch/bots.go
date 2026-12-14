@@ -161,11 +161,14 @@ func probeOne(client *http.Client, probeURL, path, robotsText string, bot audit.
 	v.XNoIndex = res.xRules.NoIndexFor(bot.Name)
 	v.MetaNoIndex = res.metaRules.NoIndexFor(bot.Name)
 	v.Challenge = res.challenge
-	return classifyParity(v)
+	if baseline.words > 0 {
+		return classifyParity(v)
+	}
+	return v
 }
 
 func classifyParity(v BotVerdict) BotVerdict {
-	if v.Verdict == VerdictAllowed && v.Parity > 0 && v.Parity < 50 {
+	if v.Verdict == VerdictAllowed && v.Parity < 50 {
 		v.Verdict = VerdictDegradedContent
 	}
 	return v
