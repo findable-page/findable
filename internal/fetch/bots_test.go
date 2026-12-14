@@ -163,6 +163,24 @@ func TestProbeBotsBaselineAndBotErrors(t *testing.T) {
 	}
 }
 
+func TestProbeBotsEmptyBotContentIsDegraded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == robotsPath {
+			return
+		}
+		if r.UserAgent() == userAgent {
+			_, _ = w.Write([]byte(browserPage))
+		} else {
+			_, _ = w.Write([]byte(`<html><body></body></html>`))
+		}
+	}))
+	defer srv.Close()
+	verdicts, err := ProbeBots(srv.Client(), srv.URL, ProbeOptions{Bots: []string{googlebotName}})
+	if err != nil || len(verdicts) != 1 || verdicts[0].Verdict != VerdictDegradedContent || verdicts[0].Parity != 0 {
+		t.Fatalf("empty bot content: %+v, %v", verdicts, err)
+	}
+}
+
 func TestProbeBotsSharedChallengeMarker(t *testing.T) {
 	page := `<html><body>` + strings.Repeat("ordinary page words ", 120) + `Captcha is available on our contact form.</body></html>`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
