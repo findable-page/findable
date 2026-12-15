@@ -11,7 +11,6 @@ import (
 var (
 	langTagRegex    = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
 	hreflangRegex   = regexp.MustCompile(`(?i)^(x-default|[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?)$`)
-	maxScaleRegex   = regexp.MustCompile(`maximum-scale=(\d+(?:\.\d+)?)`)
 	charsetTagRegex = regexp.MustCompile(`(?i)<meta[^>]+charset|http-equiv=["']?content-type`)
 )
 
@@ -200,12 +199,21 @@ func seoViewportAndLang(l *checkList, s *PageSignals) {
 }
 
 func blocksZoom(viewport string) bool {
-	if strings.Contains(viewport, "user-scalable=no") || strings.Contains(viewport, "user-scalable=0") {
-		return true
-	}
-	if m := maxScaleRegex.FindStringSubmatch(viewport); m != nil {
-		scale, _ := strconv.ParseFloat(m[1], 64)
-		return scale < 2
+	for _, directive := range strings.Split(viewport, ",") {
+		name, value, ok := strings.Cut(strings.TrimSpace(directive), "=")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(name) {
+		case "user-scalable":
+			if value == "no" || value == "0" {
+				return true
+			}
+		case "maximum-scale":
+			if scale, err := strconv.ParseFloat(value, 64); err == nil && scale < 2 {
+				return true
+			}
+		}
 	}
 	return false
 }
