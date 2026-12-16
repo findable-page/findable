@@ -1,6 +1,7 @@
 package fetch
 
 import (
+	"errors"
 	"io"
 	"maps"
 	"net/http"
@@ -89,6 +90,19 @@ func TestScanAddsKeyphraseChecksOnlyWhenKeyphraseGiven(t *testing.T) {
 		if strings.HasPrefix(c.ID, "keyphrase_") {
 			t.Errorf("unexpected %s without keyphrase", c.ID)
 		}
+	}
+}
+
+func TestLocalFileRejectsOversizedPage(t *testing.T) {
+	page := filepath.Join(t.TempDir(), "large.html")
+	if err := os.WriteFile(page, []byte(strings.Repeat("x", MaxPageBytes+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Scan(http.DefaultClient, page, ""); !errors.Is(err, ErrPageTooLarge) {
+		t.Errorf("Scan error = %v, want ErrPageTooLarge", err)
+	}
+	if _, err := ReadHTML(http.DefaultClient, page); !errors.Is(err, ErrPageTooLarge) {
+		t.Errorf("ReadHTML error = %v, want ErrPageTooLarge", err)
 	}
 }
 

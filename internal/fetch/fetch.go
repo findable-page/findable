@@ -33,7 +33,7 @@ func Scan(client *http.Client, target, keyphrase string) (audit.Scan, error) {
 }
 
 func auditLocalFile(filePath, keyphrase string) (audit.Scan, error) {
-	content, err := os.ReadFile(filePath) //nolint:gosec // reading the user-named file is the feature; see the SSRF policy in SECURITY.md
+	content, err := readLocalFile(filePath)
 	if err != nil {
 		return audit.Scan{}, fmt.Errorf("read file: %w", err)
 	}
@@ -67,7 +67,7 @@ func fetchAndAudit(client *http.Client, target, keyphrase string) (audit.Scan, e
 // Callers that need the SSRF guard pass a client from NewGuardedClient.
 func ReadHTML(client *http.Client, target string) (string, error) {
 	if !IsHTTPURL(target) {
-		content, err := os.ReadFile(strings.TrimPrefix(target, fileSchemePrefix)) //nolint:gosec // reading the user-named file is the feature; see the SSRF policy in SECURITY.md
+		content, err := readLocalFile(strings.TrimPrefix(target, fileSchemePrefix))
 		if err != nil {
 			return "", fmt.Errorf("read file: %w", err)
 		}
@@ -94,6 +94,22 @@ func ReadHTML(client *http.Client, target string) (string, error) {
 		return "", fmt.Errorf("%s: %w", target, ErrPageTooLarge)
 	}
 	return string(body), nil
+}
+
+func readLocalFile(path string) ([]byte, error) {
+	file, err := os.Open(path) //nolint:gosec // reading the user-named file is the feature; see the SSRF policy in SECURITY.md
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	content, err := io.ReadAll(io.LimitReader(file, MaxPageBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(content) > MaxPageBytes {
+		return nil, ErrPageTooLarge
+	}
+	return content, nil
 }
 
 func closeBody(resp *http.Response) {
