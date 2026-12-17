@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path"
@@ -59,6 +60,13 @@ func Load(path string) (Config, error) {
 	var c Config
 	if err := dec.Decode(&c); err != nil {
 		return Config{}, fmt.Errorf("parse %s: %w", path, err)
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return Config{}, fmt.Errorf("parse %s: trailing JSON value", path)
+		}
+		return Config{}, fmt.Errorf("parse %s: trailing data: %w", path, err)
 	}
 	if c.Baseline != "" || c.Gate != (Gate{}) || c.Crawl.Limit != 0 || c.Crawl.Concurrency != 0 || len(c.Crawl.Include) != 0 || len(c.Crawl.Exclude) != 0 || len(c.Bots) != 0 || len(c.Ignore) != 0 {
 		return Config{}, fmt.Errorf("config %s: baseline, gate, crawl, bots and ignore are not supported yet", path)

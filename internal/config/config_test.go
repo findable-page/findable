@@ -41,6 +41,17 @@ func TestLoadRejectsUnknownKeys(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsTrailingJSON(t *testing.T) {
+	for _, content := range []string{`{} {}`, `{} true`, `{} garbage`} {
+		if _, err := Load(writeConfig(t, content)); err == nil {
+			t.Errorf("trailing data accepted: %s", content)
+		}
+	}
+	if _, err := Load(writeConfig(t, "{} \n\t")); err != nil {
+		t.Fatalf("trailing whitespace rejected: %v", err)
+	}
+}
+
 func TestLoadRejectsBadJSON(t *testing.T) {
 	if _, err := Load(writeConfig(t, `{not json`)); err == nil {
 		t.Fatal("bad json accepted")
