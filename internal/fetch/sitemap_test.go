@@ -33,6 +33,16 @@ func sitemapSite(t *testing.T) *httptest.Server {
 	return srv
 }
 
+func TestSitemapURLsRejectsUnrelatedXML(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<html><body>Not a sitemap</body></html>`))
+	}))
+	t.Cleanup(srv.Close)
+	if _, err := SitemapURLs(srv.Client(), srv.URL, 10); err == nil {
+		t.Fatal("SitemapURLs accepted unrelated XML as an empty sitemap")
+	}
+}
+
 func TestSitemapURLsFollowsIndexAndDropsDuplicates(t *testing.T) {
 	srv := sitemapSite(t)
 	got, err := SitemapURLs(srv.Client(), srv.URL+"/sitemap.xml", 10)

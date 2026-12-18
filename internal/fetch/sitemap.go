@@ -28,6 +28,9 @@ func parseSitemap(body []byte) (pages, children []string, err error) {
 	if err := xml.Unmarshal(body, &doc); err != nil {
 		return nil, nil, fmt.Errorf("parse sitemap: %w", err)
 	}
+	if doc.XMLName.Local != "urlset" && doc.XMLName.Local != "sitemapindex" {
+		return nil, nil, fmt.Errorf("parse sitemap: unexpected root <%s>", doc.XMLName.Local)
+	}
 	return trimAll(doc.URLs), trimAll(doc.Sitemaps), nil
 }
 
