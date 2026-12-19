@@ -95,6 +95,32 @@ func TestProbeBotsVerdicts(t *testing.T) {
 	}
 }
 
+func TestProbeBotsRejectsOversizedResponses(t *testing.T) {
+	for _, oversizedUA := range []string{userAgent, "Googlebot"} {
+		t.Run(oversizedUA, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == robotsPath {
+					return
+				}
+				if r.UserAgent() == oversizedUA || (oversizedUA == googlebotName && strings.Contains(r.UserAgent(), googlebotName)) {
+					_, _ = w.Write([]byte(strings.Repeat("x", MaxPageBytes+1)))
+					return
+				}
+				_, _ = w.Write([]byte(browserPage))
+			}))
+			t.Cleanup(srv.Close)
+			verdicts, err := ProbeBots(srv.Client(), srv.URL, ProbeOptions{Bots: []string{googlebotName}})
+			if oversizedUA == userAgent {
+				if err == nil || !strings.Contains(err.Error(), ErrPageTooLarge.Error()) {
+					t.Fatalf("baseline error = %v, want %v", err, ErrPageTooLarge)
+				}
+			} else if err != nil || len(verdicts) != 1 || verdicts[0].Verdict != VerdictError || !strings.Contains(verdicts[0].Error, ErrPageTooLarge.Error()) {
+				t.Fatalf("bot verdict = %+v, err = %v, want size error", verdicts, err)
+			}
+		})
+	}
+}
+
 func TestProbeBotsSequentialPoliteness(t *testing.T) {
 	srv := botProbeServer(t)
 	start := time.Now()
