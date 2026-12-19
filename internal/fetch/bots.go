@@ -191,9 +191,12 @@ func fetchAs(client *http.Client, target, ua string) (fetchResult, error) {
 	}
 	defer closeBody(resp)
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxPageBytes))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxPageBytes+1))
 	if err != nil {
 		return fetchResult{}, fmt.Errorf("read body: %w", err)
+	}
+	if len(body) > MaxPageBytes {
+		return fetchResult{}, ErrPageTooLarge
 	}
 	xRules := audit.ParseXRobotsTag(resp.Header.Values("X-Robots-Tag"))
 	metaRules := audit.ParseMetaRobots(string(body))
