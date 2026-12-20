@@ -61,7 +61,7 @@ func runAudit(client *http.Client, target string, opts options) {
 		failRuntime("%v", err)
 	}
 	if opts.site {
-		s.Site = fetch.SiteChecks(client, target)
+		s.Site = fetch.SiteChecks(client, s.FinalURL)
 		s.RefreshAccess()
 	}
 	path := reportPath(opts.outDir, "findable-report", hostName, opts.format)

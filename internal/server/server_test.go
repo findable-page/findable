@@ -106,6 +106,37 @@ func TestServerScanMissingOrEmptyURL(t *testing.T) {
 	}
 }
 
+func TestServerSiteChecksFollowPageRedirect(t *testing.T) {
+	final := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			_, _ = fmt.Fprint(w, "User-agent: *\nDisallow: /destination\n")
+			return
+		}
+		_, _ = fmt.Fprint(w, "<html><title>Destination</title></html>")
+	}))
+	t.Cleanup(final.Close)
+	start := httptest.NewServer(http.RedirectHandler(final.URL+"/destination", http.StatusFound))
+	t.Cleanup(start.Close)
+	rec := httptest.NewRecorder()
+	NewMux(start.Client()).ServeHTTP(rec, newRequest(http.MethodPost, "/api/scan", `{"url":"`+start.URL+`/start","site":true}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var res audit.Scan
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range res.Site.Checks {
+		if check.ID == "robots-page" {
+			if check.Pass {
+				t.Error("robots-page passed despite redirect destination disallow")
+			}
+			return
+		}
+	}
+	t.Fatal("missing robots-page check")
+}
+
 func TestServerScanLivePage(t *testing.T) {
 	mux, page := fixturePage(t)
 	req := newRequest(http.MethodPost, "/api/scan", `{"url":"`+page+`"}`)
