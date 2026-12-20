@@ -40,6 +40,7 @@ type Scan struct {
 	InternalLinks []string    `json:"internalLinks"`
 	Site          *Category   `json:"site,omitempty"`
 	StatusCode    int         `json:"statusCode,omitempty"`
+	FinalURL      string      `json:"-"`
 	Access        *AccessGate `json:"access,omitempty"`
 	// directiveReasons are indexing blocks the scored checks do not already
 	// fail, such as robots "none" and a noindex aimed at one search crawler.

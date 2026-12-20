@@ -60,7 +60,9 @@ func fetchAndAudit(client *http.Client, target, keyphrase string) (audit.Scan, e
 	if len(body) > MaxPageBytes {
 		return audit.Scan{}, fmt.Errorf("%s: %w", target, ErrPageTooLarge)
 	}
-	return audit.Analyze(resp.Request.URL.String(), string(body), keyphrase, resp.Header, resp.StatusCode), nil
+	s := audit.Analyze(resp.Request.URL.String(), string(body), keyphrase, resp.Header, resp.StatusCode)
+	s.FinalURL = resp.Request.URL.String()
+	return s, nil
 }
 
 // ReadHTML returns the raw document for a local file or an http(s) URL.

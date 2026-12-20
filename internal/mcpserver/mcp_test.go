@@ -127,6 +127,42 @@ func auditPageText(t *testing.T, client *http.Client, args map[string]any) strin
 	return res.Result.Content[0].Text
 }
 
+func TestMCPAuditPageSiteChecksFollowRedirect(t *testing.T) {
+	final := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /destination\n"))
+			return
+		}
+		_, _ = w.Write([]byte("<html><title>Destination</title></html>"))
+	}))
+	t.Cleanup(final.Close)
+	start := httptest.NewServer(http.RedirectHandler(final.URL+"/destination", http.StatusFound))
+	t.Cleanup(start.Close)
+	text := auditPageText(t, start.Client(), map[string]any{argURL: start.URL + "/start", "site": true})
+	var result struct {
+		Scan struct {
+			Site struct {
+				Checks []struct {
+					ID   string `json:"id"`
+					Pass bool   `json:"pass"`
+				} `json:"checks"`
+			} `json:"site"`
+		} `json:"scan"`
+	}
+	if err := json.Unmarshal([]byte(text), &result); err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range result.Scan.Site.Checks {
+		if check.ID == "robots-page" {
+			if check.Pass {
+				t.Error("robots-page passed despite redirect destination disallow")
+			}
+			return
+		}
+	}
+	t.Fatal("missing robots-page check")
+}
+
 func TestMCPAuditPageAddsSiteChecksOnlyWhenAsked(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("<html><head><title>x</title></head></html>"))

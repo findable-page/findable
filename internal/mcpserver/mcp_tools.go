@@ -131,7 +131,7 @@ func toolAuditPage(a toolArgs, client *http.Client) (text string, isError bool) 
 		return fmt.Sprintf("Error auditing %s: %v", targetURL, err), true
 	}
 	if site, _ := a["site"].(bool); site && fetch.IsHTTPURL(targetURL) {
-		res.Site = fetch.SiteChecks(client, targetURL)
+		res.Site = fetch.SiteChecks(client, res.FinalURL)
 		res.RefreshAccess()
 	}
 	return toolResult(scanSummary(targetURL, res))

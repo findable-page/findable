@@ -184,7 +184,7 @@ func scanHandler(client *http.Client, limiter *rateLimiter) http.HandlerFunc {
 			return
 		}
 		if req.Site && fetch.IsHTTPURL(req.URL) {
-			res.Site = fetch.SiteChecks(client, req.URL)
+			res.Site = fetch.SiteChecks(client, res.FinalURL)
 			res.RefreshAccess()
 		}
 		if format == report.FormatJSON {

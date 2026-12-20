@@ -43,6 +43,30 @@ func TestSiteChecksTreatsUnreachableFilesAsMissing(t *testing.T) {
 	}
 }
 
+func TestCrawlSiteChecksUseRedirectDestination(t *testing.T) {
+	final := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			_, _ = fmt.Fprint(w, "User-agent: *\nDisallow: /destination\n")
+		case "/destination":
+			_, _ = fmt.Fprint(w, "<html><title>Destination</title></html>")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(final.Close)
+	start := httptest.NewServer(http.RedirectHandler(final.URL+"/destination", http.StatusFound))
+	t.Cleanup(start.Close)
+
+	pages, err := Crawl(start.Client(), start.URL+"/start", CrawlOptions{Limit: 1, Site: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := statusOf(pages[0].Scan.Site)["robots-page"]; got != audit.StatusFail {
+		t.Errorf("robots-page = %s, want FAIL for redirect destination", got)
+	}
+}
+
 func TestCrawlAddsSiteChecksOnlyWhenAsked(t *testing.T) {
 	srv := sitemapSite(t)
 	plain, err := Crawl(srv.Client(), srv.URL+"/a", CrawlOptions{Limit: 1})
