@@ -1,6 +1,7 @@
 package report
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -76,6 +77,24 @@ func TestCSVHasBOMCategoriesAndQuotedLabels(t *testing.T) {
 	}
 	if contains(lines, "CWV,0,0,0") {
 		t.Error("CWV row must be left out when there is no CWV score")
+	}
+}
+
+func TestCSVHostWithCommaAndQuote(t *testing.T) {
+	const host = `report,"draft".html`
+	for name, output := range map[string]string{
+		"page":  CSV(host, decode(t)),
+		"crawl": CrawlCSV(host, nil),
+	} {
+		reader := csv.NewReader(strings.NewReader(strings.TrimPrefix(output, "\xef\xbb\xbf")))
+		reader.FieldsPerRecord = -1
+		records, err := reader.ReadAll()
+		if err != nil {
+			t.Fatalf("%s: parse CSV: %v", name, err)
+		}
+		if got := records[0][1]; got != host {
+			t.Errorf("%s: host = %q, want %q", name, got, host)
+		}
 	}
 }
 
