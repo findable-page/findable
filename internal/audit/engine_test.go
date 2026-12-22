@@ -62,6 +62,7 @@ func TestSignalsEmptyAndMalformedHTML(t *testing.T) {
 }
 
 func TestCharsetDeclared(t *testing.T) {
+	const contentTypeHeader = "Content-Type"
 	cases := []struct {
 		name   string
 		head   string
@@ -82,7 +83,7 @@ func TestCharsetDeclared(t *testing.T) {
 		{
 			name:   "content-type response header only",
 			head:   "",
-			header: http.Header{"Content-Type": []string{"text/html; charset=utf-8"}},
+			header: http.Header{contentTypeHeader: []string{"text/html; charset=utf-8"}},
 			want:   true,
 		},
 		{
@@ -98,9 +99,16 @@ func TestCharsetDeclared(t *testing.T) {
 		},
 		{
 			name:   "spaced content-type response header",
-			header: http.Header{"Content-Type": []string{"text/html; charset = utf-8"}},
+			header: http.Header{contentTypeHeader: []string{"text/html; charset = utf-8"}},
 			want:   true,
 		},
+		{name: "invalid meta charset suffix", head: `<meta charset="utf-8-extra">`},
+		{name: "invalid response charset suffix", header: http.Header{contentTypeHeader: []string{"text/html; charset=utf-8-extra"}}},
+		{name: "charset in unrelated response parameter", header: http.Header{contentTypeHeader: []string{"text/html; note=utf-8"}}},
+		{name: "extended response charset", header: http.Header{contentTypeHeader: []string{"text/html; charset*=us-ascii''utf%2D8"}}},
+		{name: "extended pragma charset", head: `<meta http-equiv="Content-Type" content="text/html; charset*=us-ascii''utf%2D8">`},
+		{name: "quoted unrelated charset star", header: http.Header{contentTypeHeader: []string{`text/html; note="charset*"; charset=utf-8`}}, want: true},
+		{name: "invalid pragma charset suffix", head: `<meta http-equiv="Content-Type" content="text/html; charset=utf-8-extra">`},
 		{
 			name: "no declaration",
 			head: "",
