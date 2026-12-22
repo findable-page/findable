@@ -2,6 +2,7 @@ package audit
 
 import (
 	"fmt"
+	"mime"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -82,20 +83,46 @@ func seoTechnicalMeta(l *checkList, s *PageSignals) {
 // response header. Matching the raw HTML instead would false-pass on pages
 // that only mention the string in scripts or copy.
 func utf8Declared(s *PageSignals) bool {
-	if charsetIsUTF8(s.Charset) || charsetIsUTF8(s.Headers.Get("Content-Type")) {
+	if utf8Label(s.Charset) || contentTypeIsUTF8(s.Headers.Get("Content-Type")) {
 		return true
 	}
 	for _, m := range s.Tags["meta"] {
-		if strings.EqualFold(strings.TrimSpace(m.Attrs["http-equiv"]), "content-type") && charsetIsUTF8(m.Attrs["content"]) {
+		if strings.EqualFold(strings.TrimSpace(m.Attrs["http-equiv"]), "content-type") && contentTypeIsUTF8(m.Attrs["content"]) {
 			return true
 		}
 	}
 	return false
 }
 
-func charsetIsUTF8(value string) bool {
-	compact := strings.ToLower(strings.NewReplacer(" ", "", `"`, "", "'", "").Replace(value))
-	return strings.Contains(compact, "utf-8") || strings.Contains(compact, "utf8")
+func utf8Label(value string) bool {
+	return strings.EqualFold(strings.TrimSpace(value), "utf-8") || strings.EqualFold(strings.TrimSpace(value), "utf8")
+}
+
+func contentTypeIsUTF8(value string) bool {
+	_, params, err := mime.ParseMediaType(value)
+	if err != nil || !utf8Label(params["charset"]) {
+		return false
+	}
+	// ParseMediaType decodes charset* into charset. Only a literal charset
+	// parameter declares HTML encoding; ignore delimiters inside quoted values.
+	quoted, escaped := false, false
+	for i := range len(value) {
+		switch {
+		case escaped:
+			escaped = false
+		case quoted && value[i] == '\\':
+			escaped = true
+		case value[i] == '"':
+			quoted = !quoted
+		case !quoted && value[i] == ';':
+			part := strings.TrimLeft(value[i+1:], " \t")
+			name, _, hasValue := strings.Cut(part, "=")
+			if hasValue && strings.EqualFold(strings.TrimSpace(name), "charset") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func seoHeadings(l *checkList, s *PageSignals) {
