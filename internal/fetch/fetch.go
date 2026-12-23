@@ -118,6 +118,10 @@ type crawler struct {
 func Crawl(client *http.Client, start string, opts CrawlOptions) ([]audit.Page, error) {
 	opts.Limit = max(opts.Limit, 1)
 	startURL, _ := url.Parse(start)
+	if startURL != nil {
+		startURL.Fragment = ""
+		start = startURL.String()
+	}
 	c := &crawler{client: client, opts: opts, start: startURL, queue: []string{start}, visited: map[string]bool{start: true}}
 	var pages []audit.Page
 

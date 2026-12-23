@@ -53,6 +53,25 @@ func TestCrawlFollowsInternalLinksWhenTheStartRedirectsToAnotherHost(t *testing.
 	}
 }
 
+func TestCrawlDoesNotRescanStartPageForFragmentLinks(t *testing.T) {
+	var requests []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.URL.Path)
+		if r.URL.Path == "/" {
+			_, _ = w.Write([]byte(`<html><body><a href="/#section">section</a><a href="/next">next</a></body></html>`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	pages, err := Crawl(srv.Client(), srv.URL+"/#top", CrawlOptions{Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 2 || pages[1].URL != srv.URL+"/next" || !slices.Equal(requests, []string{"/", "/next"}) {
+		t.Errorf("page count = %d, requests = %v; want start and /next once each", len(pages), requests)
+	}
+}
+
 func TestScanAddsKeyphraseChecksOnlyWhenKeyphraseGiven(t *testing.T) {
 	page := filepath.Join(t.TempDir(), "page.html")
 	html := `<html><head><title>Best Espresso Guide</title><meta name="description" content="All about espresso"></head>` +
