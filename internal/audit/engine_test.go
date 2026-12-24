@@ -127,6 +127,29 @@ func TestCharsetDeclared(t *testing.T) {
 	}
 }
 
+func TestXContentTypeOptionsRequiresFirstExactNosniff(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{
+		{"nosniff", true},
+		{"NoSniff", true},
+		{" nosniff , invalid", true},
+		{"notnosniff", false},
+		{"invalid, nosniff", false},
+		{"nosniff;foo", false},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			header := http.Header{"X-Content-Type-Options": []string{tc.value}}
+			scan := Analyze("https://example.com/", "<html></html>", "", header, 200)
+			check := findCheck(scan.SEO.Checks, "x_content_type")
+			if check == nil || check.Pass != tc.want {
+				t.Errorf("X-Content-Type-Options %q: check = %+v, want pass %v", tc.value, check, tc.want)
+			}
+		})
+	}
+}
+
 func TestSEOTitleLengthBoundaries(t *testing.T) {
 	tests := []struct {
 		titleLen int
