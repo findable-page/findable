@@ -77,7 +77,7 @@ func seoCanonicalQuality(l *checkList, s *PageSignals) {
 	switch {
 	case s.URL == nil || (s.URL.Scheme != "http" && s.URL.Scheme != "https"):
 		l.skip("canonical_self", "No page URL to compare the canonical with (local file)")
-	case err == nil && pagePathKey(s.URL.ResolveReference(target)) == pagePathKey(s.URL):
+	case err == nil && s.URL.ResolveReference(target).Scheme == s.URL.Scheme && pagePathKey(s.URL.ResolveReference(target)) == pagePathKey(s.URL):
 		l.add("canonical_self", "Canonical points to this page", true)
 	default:
 		l.addEv("canonical_self", "Canonical points elsewhere: "+canonical, false, evidence(canonSel, canonical))

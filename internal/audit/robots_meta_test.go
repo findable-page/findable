@@ -25,6 +25,27 @@ func TestRobotsMetaChecksSeeEveryRobotsTag(t *testing.T) {
 	}
 }
 
+func TestCanonicalSelfComparesScheme(t *testing.T) {
+	for _, tc := range []struct {
+		name, canonical string
+		wantPass        bool
+	}{
+		{"same URL", "https://example.com/page?lang=en", true},
+		{"relative self", "?lang=en", true},
+		{"different scheme", "http://example.com/page?lang=en", false},
+		{"tracking query removed", "https://example.com/page", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := "<html><head><link rel='canonical' href='" + tc.canonical + "'></head></html>"
+			scan := Analyze("https://example.com/page?lang=en", page, "", make(http.Header), 200)
+			check := findCheck(scan.SEO.Checks, "canonical_self")
+			if check == nil || check.Pass != tc.wantPass {
+				t.Errorf("canonical_self = %+v, want pass %v", check, tc.wantPass)
+			}
+		})
+	}
+}
+
 // A local file has no web address, so there is nothing to compare the
 // canonical with; failing canonical_self there blames a correct canonical.
 func TestCanonicalSelfIsSkippedForLocalFiles(t *testing.T) {
