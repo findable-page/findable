@@ -2,6 +2,7 @@ package audit
 
 import (
 	"fmt"
+	"net"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -225,10 +226,65 @@ func seoSocial(l *checkList, s *PageSignals) {
 
 func seoSecurityHeaders(l *checkList, s *PageSignals) {
 	l.add("https", "HTTPS enabled", s.URL != nil && s.URL.Scheme == schemeHTTPS)
-	l.add("hsts", "Strict-Transport-Security header enforced", s.Headers.Get("Strict-Transport-Security") != "")
+	l.add("hsts", "Strict-Transport-Security header enforced", s.URL != nil && s.URL.Scheme == schemeHTTPS && s.URL.Hostname() != "" && net.ParseIP(s.URL.Hostname()) == nil && hstsEnabled(s.Headers.Get("Strict-Transport-Security")))
 	l.add("x_content_type", "X-Content-Type-Options: nosniff header present", lowerContainsAny(s.Headers.Get("X-Content-Type-Options"), "nosniff"))
 	l.add("x_frame_options", "X-Frame-Options header present", s.Headers.Get("X-Frame-Options") != "")
 	l.add("csp", "Content-Security-Policy header declared", s.Headers.Get("Content-Security-Policy") != "")
+}
+
+func hstsEnabled(header string) bool {
+	found := false
+	positive := false
+	for _, directive := range hstsDirectives(header) {
+		name, value, ok := strings.Cut(strings.TrimSpace(directive), "=")
+		if !strings.EqualFold(strings.TrimSpace(name), "max-age") {
+			continue
+		}
+		if found || !ok {
+			return false
+		}
+		found = true
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
+			value = value[1 : len(value)-1]
+		}
+		if value == "" {
+			return false
+		}
+		for i := range len(value) {
+			if value[i] < '0' || value[i] > '9' {
+				return false
+			}
+			positive = positive || value[i] != '0'
+		}
+	}
+	return found && positive
+}
+
+// hstsDirectives keeps semicolons in quoted extension values as data.
+func hstsDirectives(header string) []string {
+	quoted, escaped := false, false
+	var directives []string
+	start := 0
+	for i, c := range header {
+		if escaped {
+			escaped = false
+			continue
+		}
+		switch {
+		case quoted && c == '\\':
+			escaped = true
+		case c == '"':
+			quoted = !quoted
+		case c == ';' && !quoted:
+			directives = append(directives, header[start:i])
+			start = i + 1
+		}
+	}
+	if quoted {
+		return nil
+	}
+	return append(directives, header[start:])
 }
 
 func seoStructure(l *checkList, s *PageSignals) {
