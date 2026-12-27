@@ -100,8 +100,13 @@ func seoLinkQuality(l *checkList, s *PageSignals) {
 		if strings.HasPrefix(strings.ToLower(href), "javascript:") {
 			javascript++
 		}
-		if target := resolveNavigable(s, href); target != nil && sameHost(target, s.URL) && lowerContainsAny(a.Attrs["rel"], "nofollow") {
-			nofollowInternal++
+		if target := resolveNavigable(s, href); target != nil && sameHost(target, s.URL) {
+			for _, rel := range strings.Fields(a.Attrs["rel"]) {
+				if strings.EqualFold(rel, "nofollow") {
+					nofollowInternal++
+					break
+				}
+			}
 		}
 		text := strings.ToLower(strings.Join(strings.Fields(a.Text), " "))
 		if genericAnchors[text] {

@@ -5,6 +5,25 @@ import (
 	"testing"
 )
 
+func TestInternalNofollowRequiresRelToken(t *testing.T) {
+	for _, tc := range []struct {
+		rel  string
+		pass bool
+	}{
+		{"ugc-nofollow", true},
+		{"nofollowed", true},
+		{"ugc NOFOLLOW sponsored", false},
+	} {
+		t.Run(tc.rel, func(t *testing.T) {
+			page := `<html><body><a href="/about" rel="` + tc.rel + `">About</a></body></html>`
+			check := findCheck(Analyze("https://example.com/", page, "", make(http.Header), 200).SEO.Checks, "nofollow_internal")
+			if check == nil || check.Pass != tc.pass {
+				t.Errorf("nofollow_internal = %+v, want pass=%t", check, tc.pass)
+			}
+		})
+	}
+}
+
 func TestClassifyLinkTreatsHostCaseAndDefaultPortAsSameSite(t *testing.T) {
 	page := `<!DOCTYPE html><html><body>` +
 		`<a href="https://EXAMPLE.com/about">about</a>` +
