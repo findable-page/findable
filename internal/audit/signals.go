@@ -435,8 +435,9 @@ func classifyLink(sig *PageSignals, href string) {
 	if href == "" {
 		return
 	}
+	lowerHref := strings.ToLower(href)
 	for _, prefix := range nonNavigableHrefPrefixes {
-		if strings.HasPrefix(href, prefix) {
+		if strings.HasPrefix(lowerHref, prefix) {
 			return
 		}
 	}

@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+func TestClassifyLinkIgnoresNonNavigableSchemesRegardlessOfCase(t *testing.T) {
+	page := `<a href="MAILTO:hello@example.com">email</a>` +
+		`<a href="Tel:+123456789">call</a>` +
+		`<a href="JavaScript:void(0)">action</a>` +
+		`<a href="https://other.org/">website</a>`
+	sig := extractSignals("https://example.com/", page, make(http.Header), 200)
+	if len(sig.InternalLinks) != 0 || len(sig.ExternalLinks) != 1 || sig.ExternalLinks[0] != "https://other.org/" {
+		t.Errorf("InternalLinks = %v, ExternalLinks = %v; want only external website", sig.InternalLinks, sig.ExternalLinks)
+	}
+}
+
 func TestClassifyLinkTreatsHostCaseAndDefaultPortAsSameSite(t *testing.T) {
 	page := `<!DOCTYPE html><html><body>` +
 		`<a href="https://EXAMPLE.com/about">about</a>` +
