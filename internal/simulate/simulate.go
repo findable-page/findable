@@ -216,7 +216,7 @@ func Query(ctx context.Context, client *http.Client, engineURL, prompt, token st
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, engineURL, bytes.NewReader(payload))
 	if err != nil {
-		return EngineResponse{}, fmt.Errorf("create request: %s", redactSecret(err.Error(), token, engineURL))
+		return EngineResponse{}, fmt.Errorf("create request: %s", redactError(err, token))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
@@ -224,7 +224,7 @@ func Query(ctx context.Context, client *http.Client, engineURL, prompt, token st
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return EngineResponse{}, fmt.Errorf("query engine: %s", redactSecret(err.Error(), token, engineURL))
+		return EngineResponse{}, fmt.Errorf("query engine: %s", redactError(err, token))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -241,18 +241,18 @@ func Query(ctx context.Context, client *http.Client, engineURL, prompt, token st
 	return parsed, nil
 }
 
-// redactSecret removes the bearer token and any userinfo password from a
-// transport error. Engine URLs sometimes carry the credential in the query.
-func redactSecret(msg, token, engineURL string) string {
+// redactError removes the engine URL and bearer token from a request error.
+// URLs can carry query or userinfo credentials, and url.Error quotes its URL,
+// so redact the structured error instead of trying to match its rendered text.
+func redactError(err error, token string) string {
+	if urlErr, ok := err.(*url.Error); ok {
+		redacted := *urlErr
+		redacted.URL = "redacted-engine-url"
+		err = &redacted
+	}
+	msg := err.Error()
 	if token != "" {
 		msg = strings.ReplaceAll(msg, token, "redacted")
-	}
-	parsed, err := url.Parse(engineURL)
-	if err != nil || parsed.User == nil {
-		return msg
-	}
-	if password, ok := parsed.User.Password(); ok && password != "" {
-		msg = strings.ReplaceAll(msg, password, "redacted")
 	}
 	return msg
 }
