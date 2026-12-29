@@ -64,6 +64,29 @@ func TestQueryErrorOmitsToken(t *testing.T) {
 	}
 }
 
+func TestQueryErrorOmitsQueryCredentialsWithoutBearerToken(t *testing.T) {
+	const secret = "query-only-secret"
+	for _, test := range []struct {
+		name      string
+		engineURL string
+	}{
+		{name: "transport error", engineURL: "http://127.0.0.1:1/?api_key=" + secret},
+		{name: "create request error", engineURL: "http://example.com:bad/?api_key=" + secret},
+		{name: "quoted transport URL", engineURL: "http://127.0.0.1:1/?api_key=" + secret + "&quote=\""},
+		{name: "quoted create request URL", engineURL: "http://example.com:bad/?api_key=" + secret + "&quote=\""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := Query(context.Background(), &http.Client{Timeout: time.Second}, test.engineURL, "q", "")
+			if err == nil {
+				t.Fatal("engine query did not fail")
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Fatalf("engine error included query credential: %v", err)
+			}
+		})
+	}
+}
+
 func TestQueryPostsPromptAndBearerToken(t *testing.T) {
 	var gotAuth, gotBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
