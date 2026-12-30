@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	robotsMetaName  = "robots"
-	robotsNoneToken = "none"
+	robotsMetaName   = "robots"
+	robotsNoneToken  = "none"
+	robotsMaxSnippet = "max-snippet"
 )
 
 // XRobotsRules holds parsed robots directives per agent, with "*" as the
@@ -56,7 +57,7 @@ func ParseXRobotsTag(values []string) XRobotsRules {
 
 func isRobotsDirective(name string) bool {
 	switch name {
-	case "max-snippet", "max-image-preview", "max-video-preview", "unavailable_after", "noindex", "nofollow", robotsNoneToken, "index", "follow", "noarchive", "nosnippet", "noimageindex", "notranslate", "indexifembedded":
+	case robotsMaxSnippet, "max-image-preview", "max-video-preview", "unavailable_after", "noindex", "nofollow", robotsNoneToken, "index", "follow", "noarchive", "nosnippet", "noimageindex", "notranslate", "indexifembedded":
 		return true
 	}
 	return false

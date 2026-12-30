@@ -102,6 +102,27 @@ func robotsBlocksIndex(s *PageSignals) bool {
 	return tokens["noindex"] || tokens["none"]
 }
 
+// robotsBlocksSnippet treats max-snippet:0 like nosnippet. Every robots tag
+// must be inspected because a later unlimited value cannot override a zero.
+func robotsBlocksSnippet(s *PageSignals) bool {
+	if lowerContainsAny(s.RobotsMeta, "nosnippet") {
+		return true
+	}
+	for _, content := range metaTags(s, robotsMetaName) {
+		for _, token := range strings.Split(strings.ToLower(content), ",") {
+			name, value, ok := strings.Cut(strings.TrimSpace(token), ":")
+			if !ok || strings.TrimSpace(name) != robotsMaxSnippet {
+				continue
+			}
+			limit, err := strconv.Atoi(strings.TrimSpace(value))
+			if err == nil && limit == 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func seoRobotsDirectives(l *checkList, s *PageSignals) {
 	tokens := robotsTokens(s)
 	conflict := (tokens["index"] && (tokens["noindex"] || tokens["none"])) || (tokens["follow"] && (tokens["nofollow"] || tokens["none"]))
@@ -129,7 +150,7 @@ func robotsDirectiveValues(s *PageSignals) map[string]string {
 func seoSnippetDirectives(l *checkList, s *PageSignals) {
 	values := robotsDirectiveValues(s)
 	var restrictive []string
-	for _, directive := range []string{"max-snippet", "max-video-preview"} {
+	for _, directive := range []string{robotsMaxSnippet, "max-video-preview"} {
 		if v, ok := values[directive]; ok && v != "-1" {
 			restrictive = append(restrictive, directive+":"+v)
 		}
