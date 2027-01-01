@@ -442,6 +442,25 @@ func TestGEOAssertionEvidencePairingSections(t *testing.T) {
 	}
 }
 
+func TestGEOAssertionEvidencePairingSameHostLinks(t *testing.T) {
+	rhet := strings.Repeat("This passage argues a position with purely rhetorical language and no facts at all whatsoever. ", 8) // 120 words
+	// Same-host links written with host casing, a default port or a trailing
+	// dot are not external citations, so the section still lacks evidence.
+	for _, href := range []string{
+		"https://EXAMPLE.com/more",
+		"https://example.com:443/more",
+		"https://example.com./more",
+	} {
+		doc := "<!DOCTYPE html><html><body><h1>Report</h1>" +
+			"<h2>Opinion</h2><p>" + rhet + "<a href='" + href + "'>more</a></p>" +
+			"</body></html>"
+		res := Analyze("https://example.com", doc, "", make(http.Header), 200)
+		if c := findCheck(res.GEO.Checks, "geo_assertion_evidence_pairing"); c.Pass {
+			t.Errorf("expected same-host link %s to not count as external evidence", href)
+		}
+	}
+}
+
 func TestGEOKnowledgeGraphAndTrustSignals(t *testing.T) {
 	kgHTML := `<!DOCTYPE html><html><head>
 	<script type="application/ld+json">

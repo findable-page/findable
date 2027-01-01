@@ -165,7 +165,7 @@ func isExternalHref(s *PageSignals, href string) bool {
 		return false
 	}
 	resolved := s.URL.ResolveReference(u)
-	return resolved.Host != "" && resolved.Host != s.URL.Host
+	return resolved.Host != "" && !sameHost(resolved, s.URL)
 }
 
 func geoAuthority(l *checkList, s *PageSignals) {
