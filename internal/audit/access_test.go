@@ -35,6 +35,14 @@ func TestAccessGateBlocksNoindexNosnippetAndHTTPErrors(t *testing.T) {
 	}
 }
 
+func TestAccessGateBlocksGenericXRobotsNosnippet(t *testing.T) {
+	headers := make(http.Header)
+	headers.Set("X-Robots-Tag", "nosnippet")
+	page := `<!DOCTYPE html><html><head><title>Open</title></head><body><h1>Open</h1></body></html>`
+	scan := Analyze("https://example.com", page, "", headers, http.StatusOK)
+	assertBlocked(t, scan, "x_robots_tag_nosnippet")
+}
+
 func TestAccessGateIncludesBlockedSearchCrawlers(t *testing.T) {
 	scan := Analyze("https://example.com", `<!DOCTYPE html><html><head><title>Open</title></head></html>`, "", make(http.Header), http.StatusOK)
 	trainingID := firstBotCheckID(PurposeTraining)
