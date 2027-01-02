@@ -92,6 +92,9 @@ func indexingDirectiveReasons(sig *PageSignals) []AccessReason {
 	if rulesHave(meta, pageCrawler, robotsNoneToken) || rulesHave(header, pageCrawler, robotsNoneToken) {
 		reasons = append(reasons, AccessReason{ID: "robots_none", Detail: "robots none means noindex and nofollow"})
 	}
+	if rulesHave(header, pageCrawler, "nosnippet") {
+		reasons = append(reasons, AccessReason{ID: "x_robots_tag_nosnippet", Detail: "X-Robots-Tag header marks this page nosnippet"})
+	}
 	for _, bot := range Bots {
 		if bot.Purpose != PurposeSearch {
 			continue
